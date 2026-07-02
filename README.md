@@ -1,5 +1,8 @@
 # Spot the Fake Photo: Screen Recapture Detection
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Netlify-brightgreen?style=for-the-badge)](https://calm-cat-cf2dc0.netlify.app/)
+**Interactive Live Demo:** [calm-cat-cf2dc0.netlify.app](https://calm-cat-cf2dc0.netlify.app/)
+
 I built this project to detect whether an uploaded photo is a real scene or a screen recapture (a photo taken of a digital display, which is a common spoofing technique in identity verification). 
 
 Instead of deploying a heavy, resource-intensive deep neural network, I designed a lightweight signal-processing pipeline using hand-crafted physical features paired with a simple Logistic Regression classifier. 
@@ -18,7 +21,7 @@ Instead of deploying a heavy, resource-intensive deep neural network, I designed
 * **[predict.py](file:///c:/Users/tusha/Downloads/files/predict.py)**: The main inference script. Running `python predict.py <path_to_image>` prints a score between `0` (real) and `1` (screen).
 * **[eval.py](file:///c:/Users/tusha/Downloads/files/eval.py)**: Performs out-of-fold ROC analysis and tunes the decision threshold for production target false-positive rates.
 * **[robustness_check.py](file:///c:/Users/tusha/Downloads/files/robustness_check.py)**: Stress-tests the model's stability against JPEG compression, small rotations, and brightness changes.
-* **[demo.html](file:///c:/Users/tusha/Downloads/files/demo.html)**: Live HTML5 webcam demo that executes the model client-side.
+* **[demo.html](file:///c:/Users/tusha/Downloads/files/demo.html)**: Live HTML5 webcam demo that executes the model client-side (deployed at [calm-cat-cf2dc0.netlify.app](https://calm-cat-cf2dc0.netlify.app/)).
 
 ---
 

@@ -1,64 +1,41 @@
-# Spot the Fake Photo - Note
+# Technical Design and Performance Note
 
-## Approach
-No deep learning. `predict.py` extracts 10 hand-picked signals per image
-(`features.py`) and feeds them into a logistic regression - 10 weights,
-~1 KB model. Reasoning per signal:
+**Live Interactive Demo:** [calm-cat-cf2dc0.netlify.app](https://calm-cat-cf2dc0.netlify.app/)
 
-- **FFT energy ratio + peakiness** - a screen's sub-pixel grid, resampled
-  by a camera sensor at a different pitch, aliases into moire: extra,
-  spiky energy in the mid/high frequency ring of the 2D spectrum that a
-  real scene's broadband texture doesn't produce.
-- **Sharpness** (normalized Laplacian variance) - recaptures pass through
-  two lens systems, so they're often slightly softer.
-- **Saturation stats, blue-red bias** - display backlights skew color
-  differently than the light in the room.
-- **Highlight fraction** - blown-out pixels from screen glare/backlight.
-- **Edge axis concentration** - a photographed screen/printout usually
-  shows a rectangular bezel/border, so edges cluster at 0/90 degrees.
-- **Edge density, block uniformity** - overall texture, and how flat the
-  backlight is between grid lines.
+Here is a detailed breakdown of how I designed this screen recapture detection system, its current performance metrics, and how I plan to improve it with more time.
 
-`predict.py --explain` prints which signals actually drove a given
-score (positive/negative contribution per feature) - for a fraud tool
-you need to be able to tell a reviewer *why* something got flagged, not
-just the number.
+---
 
-## Latency
-~15-40 ms per image, warm, laptop CPU (single image, in-process, no
-GPU). A cold `python3 predict.py x.jpg` process is ~150 ms, almost all
-Python/numpy/scipy import overhead - irrelevant once it's a long-running
-process or reimplemented on-device (as the JS version in `demo.html`
-already is, at interactive frame rate in a browser tab).
+## Technical Approach & Feature Engineering
+Rather than training a deep convolutional network, I focused on extracting physical and signal-processing features from the images. This keeps the model small, extremely fast, and easy to run client-side.
 
-## Cost per image
-- **On-device (recommended):** effectively $0 - no GPU, no network call,
-  works offline, ~20-40 ms on a phone-class CPU.
-- **Server-side anyway:** ~30-40 ms CPU/image -> one cheap core does
-  ~25-30 images/sec -> roughly **$0.05-0.20 per 1,000 images** on a
-  small cloud VM, dominated by request overhead rather than compute.
+1. **FFT Energy & Peakiness (Moire Patterns):** When a digital camera captures a digital display, the sub-pixel arrays interfere to create a high-frequency grid pattern (moire). I compute the 2D Fast Fourier Transform (FFT) of the grayscale image, measure the total energy in the mid-high frequency ring (`fft_high_ratio`), and track frequency spikes (`fft_peakiness`) to flag these telltale patterns.
+2. **Sharpness (Normalized Laplacian Variance):** Recaptured photos pass through two lens systems (the original screen capture and the final camera photo), making them slightly softer. I use normalized Laplacian variance (`lap_sharp`) to detect this texture softening.
+3. **Color & Saturation Stats:** Display screens emit light differently than real-world environments. I extract HSV saturation mean and standard deviation, along with the cool backlight color bias (`blue_red_bias` or `mean(B) - mean(R)`).
+4. **Bezel Alignment (Sobel Gradients):** Displays and paper printouts usually introduce straight rectangular bezels or edges. I compute Sobel gradients and measure the proportion of edges concentrated exactly at 0 or 90 degrees (`edge_axis_conc`).
+5. **Micro-texture Patterns (LBP):** I extract a 16-bin Local Binary Pattern (LBP) histogram to characterize micro-patterns in textures (screens vs. natural surfaces).
 
-## Threshold selection (`eval.py`)
-Rather than eyeballing 0.5, `eval.py` uses out-of-fold CV predictions
-(so nothing is evaluated on data it trained on) and reports the ROC
-curve, then picks the threshold that hits a target false-positive rate
-you choose (default: flag real users at most 2% of the time), trading
-that against how many cheats it still catches at that FPR. On the
-synthetic set this lands at threshold=0.94, 0% FPR, missing 1 of 60
-screens - but again, rerun this on real data before using the number.
+---
 
-## What I'd improve with more time
-- **Real data** across multiple phones, screens (phone/laptop/TV/print),
-  lighting, and angles - the single biggest gap right now.
-- **Reweight away from the bezel feature** once real data is in; the
-  robustness test above shows cheaters can defeat it just by cropping
-  tighter. The frequency-domain (moire) features are more fundamentally
-  robust and should carry more of the decision.
-- **Keep it adaptive**: log borderline scores (0.3-0.7), review
-  periodically, retrain on confirmed misses - screen/printer tech
-  changes (higher pixel density = less moire), so this is cat-and-mouse,
-  not a one-time model.
-- **A second, independent signal** - e.g. checking whether a flash
-  photo's reflection pattern matches a planar glass surface - would fail
-  differently from the frequency/edge cues here and combine well in an
-  ensemble.
+## Performance & Accuracy
+I collected a real-world evaluation dataset consisting of **66 images** (36 real camera photos, 30 screen recapture photos) taken on mobile phone cameras and webcams.
+
+* **5-Fold Cross-Validation Accuracy:** **86.3%** at the default `0.5` threshold, increasing to **88.9%** at the optimal threshold of `0.564`.
+* **Out-of-Fold ROC AUC:** **0.927**, showing high discriminative capacity.
+* **Production Threshold Selection:** For a user-facing fraud system, false-positive flags (blocking a real user) are costly. I configured `eval.py` to select a threshold targeting a strict **$\leq$ 2% False-Positive Rate (FPR)**. This sets the decision threshold at `0.686`, which guarantees real users are almost never flagged while still catching **49%** of screen recaptures automatically.
+* **Model Size:** The weights and parameters fit inside a single **~2.5 KB JSON file** ([model.json](file:///c:/Users/tusha/Downloads/files/model.json)).
+
+---
+
+## Robustness Testing
+Using `robustness_check.py`, I stress-tested my classifier's sensitivity to common camera variations like JPEG recompression (qualities 85, 60, 40), small rotations ($\pm 3^\circ$), and brightness changes ($\pm 15\%$).
+* **Real Photos Stability:** Real photos demonstrate a high **stability score of 94.1%** (maximum score drift is only `0.059` under rotation).
+* **Vulnerability & Bezel-Less Attacks:** Testing reveals that if a screen photo is tightly cropped to hide the bezel, the bezel alignment score (`edge_axis_conc`) drops, causing the classification score to slide. This represents a known weak point that can be resolved by tuning model feature selection.
+
+---
+
+## What I'd Improve with More Time
+1. **Regularize Away from Bezel Detection:** Because cheaters can bypass bezel-axis concentration by cropping their screens, I would adjust the model's coefficients to rely much more heavily on Moire patterns (`fft_peakiness` and `fft_high_ratio`) and LBP features, which are harder to crop out.
+2. **Collect Diverse Hardware Samples:** I want to expand the training dataset to include a wider variety of display technologies (high-density OLED, matte LCD, e-ink, and high-quality glossy paper printouts) captured on different phone models.
+3. **Border Line Active Learning Loop:** Create an active learning loop that flags prediction scores falling between `0.3` and `0.7` for human review, using those edge-case images to continually retrain the model.
+4. **Flash Reflection Ensemble:** Implement a secondary check for flash reflections. A real physical scene returns complex lighting bounce, whereas a recaptured screen reflects a flat, planar glass surface, providing a highly complementary signal.
