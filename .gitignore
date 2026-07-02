@@ -1,0 +1,35 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Dataset - Ignore all image contents for privacy, but keep the folders
+dataset/real/*
+!dataset/real/.gitkeep
+dataset/screen/*
+!dataset/screen/.gitkeep
+
+# Root level test images (keep repo clean)
+/*.jpg
+/*.jpeg
+/*.png
+/*.JPG
+/*.JPEG
+/*.PNG
+
+# Temp/scratch files
+temp_model.json
+
+# System/IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

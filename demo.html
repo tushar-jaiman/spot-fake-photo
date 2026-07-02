@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recapture Scanner - Live Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06080c;
+    --panel: rgba(14, 18, 27, 0.75);
+    --panel2: rgba(30, 41, 59, 0.25);
+    --line: rgba(255, 255, 255, 0.07);
+    --ink: #f8fafc;
+    --ink-dim: #94a3b8;
+    --real: #10b981;
+    --screen: #f97316;
+    --accent: #00f0ff;
+    --accent-dim: rgba(0, 240, 255, 0.25);
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top, #0f172a 0%, #06080c 70%);
+    color: var(--ink);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+    max-width: 520px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+    text-transform: uppercase;
+    text-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 26px;
+    margin: 8px 0 10px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #ffffff 40%, var(--ink-dim) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p {
+    font-size: 13px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .stage {
+    position: relative;
+    width: min(92vw, 460px);
+    aspect-ratio: 3/4;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  video, #frozen {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  #frozen {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+
+  .reticle {
+    position: absolute;
+    inset: 20px;
+    pointer-events: none;
+    border: 1px dashed rgba(0, 240, 255, 0.12);
+    transition: all 0.3s ease;
+  }
+  .corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--ink-dim);
+    opacity: 0.35;
+    transition: all 0.3s ease;
+  }
+  .corner.tl { top: -2px; left: -2px; border-right: none; border-bottom: none; }
+  .corner.tr { top: -2px; right: -2px; border-left: none; border-bottom: none; }
+  .corner.bl { bottom: -2px; left: -2px; border-right: none; border-top: none; }
+  .corner.br { bottom: -2px; right: -2px; border-left: none; border-top: none; }
+
+  .reticle.live {
+    border-color: rgba(0, 240, 255, 0.25);
+  }
+  .reticle.live .corner {
+    border-color: var(--accent);
+    opacity: 0.8;
+    filter: drop-shadow(0 0 6px var(--accent));
+  }
+
+  .scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
+    box-shadow: 0 0 12px var(--accent);
+    opacity: 0.6;
+    animation: sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  @keyframes sweep {
+    0% { top: 0%; }
+    50% { top: 100%; }
+    100% { top: 0%; }
+  }
+
+  .verdict-badge {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 8px;
+    letter-spacing: 0.08em;
+    background: rgba(10, 12, 16, 0.85);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0% { opacity: 0.4; }
+    50% { opacity: 1; }
+    100% { opacity: 0.4; }
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-top: 18px;
+    justify-content: center;
+    width: min(92vw, 460px);
+  }
+  button {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: rgba(30, 41, 59, 0.4);
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(8px);
+  }
+  button:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+    background: rgba(30, 41, 59, 0.6);
+    transform: translateY(-1px);
+  }
+  button:active {
+    transform: translateY(1px);
+  }
+  button.primary {
+    background: var(--accent);
+    color: #06080c;
+    border-color: var(--accent);
+  }
+  button.primary:hover {
+    background: #33f3ff;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.4);
+    border-color: #33f3ff;
+  }
+
+  .readout {
+    width: min(92vw, 460px);
+    margin-top: 24px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+  }
+  .verdict-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  #label {
+    font-family: var(--sans);
+    font-size: 20px;
+    letter-spacing: -0.01em;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  #label.real {
+    color: var(--real);
+    text-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+  }
+  #label.screen {
+    color: var(--screen);
+    text-shadow: 0 0 12px rgba(249, 115, 22, 0.35);
+  }
+  #confidence {
+    font-family: var(--sans);
+    font-size: 11px;
+    color: var(--ink-dim);
+    margin-top: -4px;
+    margin-bottom: 24px;
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  /* Score track bar */
+  .score-container {
+    margin: 16px 0 24px 0;
+  }
+  .score-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .score-title {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--ink-dim);
+  }
+  .score-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .score-track-wrapper {
+    position: relative;
+    padding: 8px 0;
+  }
+  .score-track {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .score-track-gradient {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--real) 0%, #eab308 50%, var(--screen) 100%);
+    opacity: 0.8;
+  }
+  .threshold-marker {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 2px;
+    background: #ffffff;
+    z-index: 2;
+    box-shadow: 0 0 6px #fff;
+    transition: left 0.3s ease;
+  }
+  .threshold-label {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #fff;
+    background: #000;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    font-weight: 700;
+  }
+  .score-pointer {
+    position: absolute;
+    top: -4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    z-index: 3;
+    transform: translateX(-50%);
+    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease;
+  }
+  .score-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--ink-dim);
+    margin-top: 6px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 50px;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .bar-label {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-dim);
+  }
+  .bar-track {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s ease;
+  }
+  .bar-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink);
+    text-align: right;
+    font-weight: 600;
+  }
+
+  /* Diagnostic Panel */
+  .debug-panel {
+    width: min(92vw, 460px);
+    margin-top: 20px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(10, 12, 16, 0.85);
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+    backdrop-filter: blur(12px);
+  }
+  .debug-toggle {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 14px 20px;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    backdrop-filter: none;
+  }
+  .debug-toggle:hover {
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: none;
+    border-color: transparent;
+    transform: none;
+  }
+  .debug-arrow {
+    transition: transform 0.3s ease;
+    font-size: 10px;
+  }
+  .debug-panel.collapsed .debug-arrow {
+    transform: rotate(180deg);
+  }
+  .debug-content {
+    max-height: 400px;
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s ease;
+    padding: 16px;
+    background: #040507;
+  }
+  .debug-panel.collapsed .debug-content {
+    max-height: 0;
+    padding: 0;
+    border-top-color: transparent;
+    overflow: hidden;
+  }
+  #debug-features {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #00f0ff;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  footer {
+    width: min(92vw, 460px);
+    margin-top: 24px;
+    text-align: center;
+  }
+  footer p {
+    font-size: 11px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+    margin: 0;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Recapture Scanner &middot; AI Diagnostics</div>
+  <h1>Real Photo vs. Screen Classifier</h1>
+  <p>Point the camera at something real, then at a phone/laptop screen showing a photo. The model calculates the decision boundary live.</p>
+</header>
+
+<div class="stage">
+  <video id="video" autoplay playsinline muted></video>
+  <img id="frozen" alt="captured frame">
+  <div class="reticle live" id="reticle">
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+    <div class="scanline"></div>
+  </div>
+  <div class="verdict-badge" id="badge">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">SCANNING</span>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="holdBtn" class="primary">⏸ Hold Frame</button>
+  <button id="resumeBtn" style="display:none;">▶ Resume Live</button>
+  <button id="uploadBtn">📁 Upload Image</button>
+  <input type="file" id="fileInput" accept="image/*" style="display:none;">
+</div>
+
+<div class="readout">
+  <div class="verdict-row">
+    <span id="label">-</span>
+    <span id="confidence">-</span>
+  </div>
+  
+  <div class="score-container">
+    <div class="score-header">
+      <span class="score-title">DECISION PROBABILITY</span>
+      <span id="score" class="score-value">-</span>
+    </div>
+    <div class="score-track-wrapper">
+      <div class="score-track">
+        <div class="score-track-gradient"></div>
+        <div id="threshold-marker" class="threshold-marker">
+          <span class="threshold-label">THR</span>
+        </div>
+        <div id="score-pointer" class="score-pointer"></div>
+      </div>
+    </div>
+    <div class="score-labels">
+      <span>REAL PHOTO (0.0)</span>
+      <span>SCREEN RECAPTURE (1.0)</span>
+    </div>
+  </div>
+
+  <div id="bars"></div>
+</div>
+
+<div class="debug-panel collapsed" id="debug-panel">
+  <button class="debug-toggle" onclick="toggleDebug()">
+    <span>🧬 Diagnostic Console</span>
+    <span class="debug-arrow">▲</span>
+  </button>
+  <div class="debug-content">
+    <pre id="debug-features"></pre>
+  </div>
+</div>
+
+<footer>
+  <p>
+  This browser demo runs the complete classification model on-device in real-time. It extracts 26 features, including 2D Fourier Moir&eacute; frequency analysis and Local Binary Pattern texture descriptors. All computations occur client-side.
+  </p>
+</footer>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<script id="model-weights">
+// Trained model weights injected by train.py
+const MODEL_JSON = {
+  "mean": [
+    0.3464058224450458,
+    3.496955586202217,
+    0.016926633679263017,
+    0.2505400227664998,
+    0.16497125081492192,
+    -0.00045735706490549177,
+    0.020724715608539,
+    0.25778581427259906,
+    0.08592984524880085,
+    0.20641579591866696,
+    0.005779484937495018,
+    0.002707192564157822,
+    0.0015387273872683892,
+    0.005156400157514342,
+    0.0003776132375876365,
+    0.00016177246372371437,
+    0.0006137998922593994,
+    0.0035102605543488315,
+    0.005537738773839089,
+    0.0009828861921438255,
+    0.00027137330562993373,
+    0.0008690667600054913,
+    0.0032859581207736843,
+    0.001179075570503539,
+    0.005208415837462094,
+    0.025320234245287197
+  ],
+  "std": [
+    0.05410978807591084,
+    0.6121423385774463,
+    0.05004690612618829,
+    0.1537672550952055,
+    0.06770914864196884,
+    0.09473734229022907,
+    0.0821796952921003,
+    0.09953466963620307,
+    0.029758349664942448,
+    0.059591201538020805,
+    0.002516813358519028,
+    0.0011608275821404946,
+    0.0011678240356004382,
+    0.0018231242569774536,
+    0.000306273702417683,
+    0.0001497478423847142,
+    0.0003700625116521672,
+    0.0016245543302992839,
+    0.0023234139503057957,
+    0.0003272485063932565,
+    0.0001895616967092901,
+    0.0003987404571752497,
+    0.0011828356059738205,
+    0.0009153354638432512,
+    0.0018017183659494737,
+    0.008974765205156127
+  ],
+  "selected_features": [
+    1,
+    3,
+    11,
+    12,
+    13,
+    14,
+    18,
+    21,
+    22,
+    23,
+    24,
+    25
+  ],
+  "coef": [
+    0.19599105024410682,
+    0.21222653291913868,
+    0.09355843857926231,
+    0.34842003241393316,
+    0.22029943281606812,
+    -0.26135593707840776,
+    -0.012697894041324471,
+    -0.18018927706843785,
+    0.1944100009538499,
+    0.27569439386858247,
+    0.23079819742326063,
+    -0.1796818756483526
+  ],
+  "intercept": -0.2524740193932859,
+  "optimal_threshold": 0.496024336260624,
+  "feature_names": [
+    "fft_high_ratio",
+    "fft_peakiness",
+    "lap_sharp",
+    "sat_mean",
+    "sat_std",
+    "blue_red_bias",
+    "highlight_frac",
+    "edge_axis_conc",
+    "edge_density",
+    "block_uniformity",
+    "lbp_bin_0",
+    "lbp_bin_1",
+    "lbp_bin_2",
+    "lbp_bin_3",
+    "lbp_bin_4",
+    "lbp_bin_5",
+    "lbp_bin_6",
+    "lbp_bin_7",
+    "lbp_bin_8",
+    "lbp_bin_9",
+    "lbp_bin_10",
+    "lbp_bin_11",
+    "lbp_bin_12",
+    "lbp_bin_13",
+    "lbp_bin_14",
+    "lbp_bin_15"
+  ],
+  "cv_accuracy": 0.8626373626373626
+};
+</script>
+
+<script>
+const video = document.getElementById('video');
+const frozen = document.getElementById('frozen');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const reticle = document.getElementById('reticle');
+const badge = document.getElementById('badge');
+const holdBtn = document.getElementById('holdBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const uploadBtn = document.getElementById('uploadBtn');
+const fileInput = document.getElementById('fileInput');
+
+const W = 1024, H = 1024;
+canvas.width = W; canvas.height = H;
+
+let holding = false;
+let raf;
+let lastAnalysis = 0;
+const ANALYSIS_INTERVAL = 300; // ms analysis throttle
+
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('test') === '1') {
+  holding = true;
+  frozen.onload = () => {
+    analyzeFrame(frozen);
+  };
+  frozen.src = urlParams.get('img') || 'my_photo.jpg';
+  frozen.style.display = 'block';
+  video.style.display = 'none';
+  holdBtn.style.display = 'none';
+} else {
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+    .then(s => { video.srcObject = s; reticle.classList.add('live'); })
+    .catch(() => { badge.textContent = 'NO CAMERA'; });
+}
+
+holdBtn.onclick = () => {
+  const c2 = document.createElement('canvas');
+  c2.width = video.videoWidth || 1024; c2.height = video.videoHeight || 1024;
+  c2.getContext('2d').drawImage(video, 0, 0, c2.width, c2.height);
+  frozen.src = c2.toDataURL('image/jpeg', 0.92);
+  frozen.style.display = 'block';
+  video.style.display = 'none';
+  holding = true;
+  holdBtn.style.display = 'none';
+  resumeBtn.style.display = 'inline-block';
+  
+  const badgeTextEl = document.getElementById('status-text');
+  const statusDotEl = document.getElementById('status-dot');
+  if (badgeTextEl && statusDotEl) {
+    badgeTextEl.textContent = 'HELD';
+    statusDotEl.style.background = 'var(--ink-dim)';
+    statusDotEl.style.boxShadow = 'none';
+  } else {
+    badge.textContent = 'HELD';
+  }
+  reticle.classList.remove('live');
+};
+
+resumeBtn.onclick = () => {
+  frozen.style.display = 'none';
+  video.style.display = 'block';
+  holding = false;
+  holdBtn.style.display = 'inline-block';
+  resumeBtn.style.display = 'none';
+  
+  const badgeTextEl = document.getElementById('status-text');
+  const statusDotEl = document.getElementById('status-dot');
+  if (badgeTextEl && statusDotEl) {
+    badgeTextEl.textContent = 'SCANNING';
+    statusDotEl.style.background = 'var(--accent)';
+    statusDotEl.style.boxShadow = '0 0 10px var(--accent)';
+  } else {
+    badge.textContent = 'SCANNING';
+  }
+  reticle.classList.add('live');
+};
+
+uploadBtn.onclick = () => fileInput.click();
+
+fileInput.onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    frozen.src = event.target.result;
+    frozen.style.display = 'block';
+    video.style.display = 'none';
+    holding = true;
+    holdBtn.style.display = 'none';
+    resumeBtn.style.display = 'inline-block';
+    
+    const badgeTextEl = document.getElementById('status-text');
+    const statusDotEl = document.getElementById('status-dot');
+    if (badgeTextEl && statusDotEl) {
+      badgeTextEl.textContent = 'HELD';
+      statusDotEl.style.background = 'var(--ink-dim)';
+      statusDotEl.style.boxShadow = 'none';
+    } else {
+      badge.textContent = 'HELD';
+    }
+    reticle.classList.remove('live');
+  };
+  reader.readAsDataURL(file);
+};
+
+function toGray(data) {
+  const g = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const r = data[i*4], gg = data[i*4+1], b = data[i*4+2];
+    g[i] = (0.299*r + 0.587*gg + 0.114*b) / 255;
+  }
+  return g;
+}
+
+// Precompute bit reversal table for length 1024 FFT
+const revTable1024 = new Int32Array(1024);
+for (let i = 0; i < 1024; i++) {
+  let reversed = 0;
+  for (let b = 0; b < 10; b++) {
+    if ((i & (1 << b)) !== 0) {
+      reversed |= 1 << (9 - b);
+    }
+  }
+  revTable1024[i] = reversed;
+}
+
+// Cooley-Tukey Radix-2 1D FFT in-place
+function fft1d(re, im) {
+  const n = 1024;
+  for (let i = 0; i < n; i++) {
+    const rev = revTable1024[i];
+    if (i < rev) {
+      let temp = re[i]; re[i] = re[rev]; re[rev] = temp;
+      temp = im[i]; im[i] = im[rev]; im[rev] = temp;
+    }
+  }
+  
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = 2 * Math.PI / len;
+    const wlen_re = Math.cos(ang);
+    const wlen_im = -Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let w_re = 1.0;
+      let w_im = 0.0;
+      const half = len >> 1;
+      for (let j = 0; j < half; j++) {
+        const u_re = re[i + j];
+        const u_im = im[i + j];
+        const v_re = re[i + j + half] * w_re - im[i + j + half] * w_im;
+        const v_im = re[i + j + half] * w_im + im[i + j + half] * w_re;
+        re[i + j] = u_re + v_re;
+        im[i + j] = u_im + v_im;
+        re[i + j + half] = u_re - v_re;
+        im[i + j + half] = u_im - v_im;
+        const next_w_re = w_re * wlen_re - w_im * wlen_im;
+        w_im = w_re * wlen_im + w_im * wlen_re;
+        w_re = next_w_re;
+      }
+    }
+  }
+}
+
+// 2D FFT with centering (gray - mean)
+function fft2d(gray) {
+  const re = new Float32Array(W * H);
+  const im = new Float32Array(W * H);
+  let sum = 0;
+  for (let i = 0; i < W * H; i++) sum += gray[i];
+  const mean = sum / (W * H);
+  for (let i = 0; i < W * H; i++) re[i] = gray[i] - mean;
+  
+  const row_re = new Float32Array(W);
+  const row_im = new Float32Array(W);
+  for (let y = 0; y < H; y++) {
+    const offset = y * W;
+    for (let x = 0; x < W; x++) {
+      row_re[x] = re[offset + x];
+      row_im[x] = 0;
+    }
+    fft1d(row_re, row_im);
+    for (let x = 0; x < W; x++) {
+      re[offset + x] = row_re[x];
+      im[offset + x] = row_im[x];
+    }
+  }
+  
+  const col_re = new Float32Array(H);
+  const col_im = new Float32Array(H);
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) {
+      col_re[y] = re[y * W + x];
+      col_im[y] = im[y * W + x];
+    }
+    fft1d(col_re, col_im);
+    for (let y = 0; y < H; y++) {
+      re[y * W + x] = col_re[y];
+      im[y * W + x] = col_im[y];
+    }
+  }
+  
+  const mag = new Float32Array(W * H);
+  const cy = H >> 1, cx = W >> 1;
+  for (let y = 0; y < H; y++) {
+    const sy = (y + cy) % H;
+    const offset = y * W, soffset = sy * W;
+    for (let x = 0; x < W; x++) {
+      const sx = (x + cx) % W;
+      mag[soffset + sx] = Math.hypot(re[offset + x], im[offset + x]);
+    }
+  }
+  return mag;
+}
+
+function fftFeatures(mag) {
+  const cy = H >> 1, cx = W >> 1;
+  const max_r = W / 2;
+  let total = 0;
+  for (let i = 0; i < W * H; i++) total += mag[i];
+  total += 1e-8;
+  
+  let ringSum = 0;
+  let ringVals = [];
+  let maxVal = 0;
+  
+  for (let y = 0; y < H; y++) {
+    const dy2 = (y - cy) * (y - cy);
+    const offset = y * W;
+    for (let x = 0; x < W; x++) {
+      const dx = x - cx;
+      const r = Math.sqrt(dy2 + dx * dx) / max_r;
+      if (r > 0.15 && r < 0.45) {
+        const val = mag[offset + x];
+        ringSum += val;
+        if ((x + y) % 10 === 0) {
+          ringVals.push(val);
+        }
+        if (val > maxVal) maxVal = val;
+      }
+    }
+  }
+  
+  const highRatio = ringSum / total;
+  ringVals.sort((a, b) => a - b);
+  const median = ringVals[Math.floor(ringVals.length / 2)] || 0;
+  const peakiness = Math.log1p(maxVal / (median + 1e-8));
+  
+  return { highRatio, peakiness };
+}
+
+function sobelFeatures(g) {
+  let sumMag = 0;
+  const mags = [], angs = [];
+  for (let y = 1; y < H-1; y++) {
+    const offset = y * W;
+    for (let x = 1; x < W-1; x++) {
+      const i = offset + x;
+      const gx = (g[i-W+1]+2*g[i+1]+g[i+W+1]) - (g[i-W-1]+2*g[i-1]+g[i+W-1]);
+      const gy = (g[i+W-1]+2*g[i+W]+g[i+W+1]) - (g[i-W-1]+2*g[i-W]+g[i-W+1]);
+      const mag = Math.hypot(gx, gy);
+      mags.push(mag); angs.push(Math.atan2(gy, gx));
+      sumMag += mag;
+    }
+  }
+  const n = mags.length, mean = sumMag / n;
+  let variance = 0;
+  for (const m of mags) variance += (m-mean)*(m-mean);
+  const std = Math.sqrt(variance/n);
+  const thresh = mean + std;
+  let strongCount = 0, axisAligned = 0;
+  for (let k = 0; k < n; k++) {
+    if (mags[k] > thresh) {
+      strongCount++;
+      let deg = (angs[k]*180/Math.PI) % 90;
+      if (deg < 0) deg += 90;
+      if (deg < 5 || deg > 85) axisAligned++;
+    }
+  }
+  return { density: strongCount / n, axisConc: strongCount ? axisAligned / strongCount : 0 };
+}
+
+function laplacianVar(g) {
+  let sum = 0, sumSq = 0, count = 0;
+  for (let y = 1; y < H-1; y++) {
+    const offset = y * W;
+    for (let x = 1; x < W-1; x++) {
+      const i = offset + x;
+      const val = g[i-W]+g[i+W]+g[i-1]+g[i+1]-4*g[i];
+      sum += val;
+      sumSq += val * val;
+      count++;
+    }
+  }
+  const mean = sum / count;
+  const variance = (sumSq / count) - (mean * mean);
+  let meanGray = 0;
+  for (let i = 0; i < W*H; i++) meanGray += g[i];
+  meanGray /= (W * H);
+  return variance / (meanGray + 1e-3);
+}
+
+function colorFeatures(data) {
+  let bSum=0, rSum=0, satSum=0, highlight=0, n=W*H;
+  const sats = new Float32Array(n);
+  
+  for (let i=0;i<n;i++){
+    const r=data[i*4]/255, gg=data[i*4+1]/255, b=data[i*4+2]/255;
+    rSum+=r; bSum+=b;
+    const mx=Math.max(r,gg,b), mn=Math.min(r,gg,b);
+    const sat = (mx-mn)/(mx+1e-6);
+    satSum += sat;
+    sats[i] = sat;
+    if (r>0.96 && gg>0.96 && b>0.96) highlight++;
+  }
+  const satMean = satSum / n;
+  let satVar = 0;
+  for (let i = 0; i < n; i++) {
+    const diff = sats[i] - satMean;
+    satVar += diff * diff;
+  }
+  const satStd = Math.sqrt(satVar / n);
+  
+  return { blueRed: bSum/n - rSum/n, satMean, satStd, highlight: highlight/n };
+}
+
+function blockUniformity(g, block=16) {
+  const bh = Math.floor(H/block), bw = Math.floor(W/block);
+  const means = [];
+  for (let by=0; by<bh; by++) {
+    for (let bx=0; bx<bw; bx++){
+      let s=0;
+      for (let y=0;y<block;y++) {
+        const offset = (by*block+y)*W;
+        for (let x=0;x<block;x++) {
+          s += g[offset + (bx*block+x)];
+        }
+      }
+      means.push(s/(block*block));
+    }
+  }
+  const mean = means.reduce((a,b)=>a+b,0)/means.length;
+  let v=0; for (const m of means) v += (m-mean)*(m-mean);
+  return Math.sqrt(v/means.length);
+}
+
+function lbpFeatures(g) {
+  const hist = new Float32Array(16);
+  const shifts = [
+    [-1, -1, 0], [-1, 0, 1], [-1, 1, 2],
+    [0, 1, 3], [1, 1, 4], [1, 0, 5],
+    [1, -1, 6], [0, -1, 7]
+  ];
+  let totalCount = 0;
+  for (let y = 1; y < H-1; y++) {
+    const offset = y * W;
+    for (let x = 1; x < W-1; x++) {
+      const c = g[offset + x];
+      let code = 0;
+      for (let s = 0; s < 8; s++) {
+        const dy = shifts[s][0];
+        const dx = shifts[s][1];
+        const bit = shifts[s][2];
+        if (g[(y + dy) * W + (x + dx)] >= c) {
+          code |= (1 << bit);
+        }
+      }
+      const bin = Math.min(15, Math.floor(code / 16));
+      hist[bin]++;
+      totalCount++;
+    }
+  }
+  // Normalize exactly like numpy density=True
+  for (let i = 0; i < 16; i++) {
+    hist[i] = (hist[i] / totalCount) / 16.0;
+  }
+  return Array.from(hist);
+}
+
+function scoreOf(f) {
+  if (!MODEL_JSON) {
+    // Default fallback weights if model.json has not been trained
+    const z = -1.5
+      + 3.0 * f.axisConc
+      + 8.0 * f.blueRed
+      + 0.15* f.lapSharp
+      - 2.0 * f.edgeDensity
+      + 4.0 * f.blockUniform
+      + 1.0 * f.highlight;
+    return 1/(1+Math.exp(-z));
+  }
+  
+  // Load Logistic Regression weights
+  const mean = MODEL_JSON.mean;
+  const std = MODEL_JSON.std;
+  const selected_features = MODEL_JSON.selected_features;
+  const coef = MODEL_JSON.coef;
+  const intercept = MODEL_JSON.intercept;
+  
+  // Build feature array in correct exact order
+  const x = [
+    f.fftHighRatio, f.fftPeakiness, f.lapSharp, f.satMean, f.satStd,
+    f.blueRed, f.highlight, f.axisConc, f.edgeDensity, f.blockUniform
+  ].concat(f.lbpHist);
+  
+  // Compute linear combinations
+  let z = intercept;
+  for (let i = 0; i < selected_features.length; i++) {
+    const idx = selected_features[i];
+    const xs = (x[idx] - mean[idx]) / std[idx];
+    z += xs * coef[i];
+  }
+  
+  return 1.0 / (1.0 + Math.exp(-z));
+}
+
+const SIGNALS = [
+  { key:'fftPeakiness', label:'Fourier Moiré',    fmt:v=>v.toFixed(2) },
+  { key:'axisConc',    label:'Edge Alignment',   fmt:v=>v.toFixed(2) },
+  { key:'blueRed',     label:'Color Shift',      fmt:v=>v.toFixed(3) },
+  { key:'lapSharp',    label:'Sharpness',        fmt:v=>v.toFixed(2) },
+  { key:'edgeDensity', label:'Texture Density',  fmt:v=>v.toFixed(2) },
+  { key:'blockUniform',label:'Backlight Uniform',fmt:v=>v.toFixed(3) },
+  { key:'highlight',   label:'Glare',            fmt:v=>v.toFixed(3) },
+];
+
+// running average over the last few frames to stop the readout jittering
+const hist = [];
+const HIST_N = 24;
+
+function renderBars(f) {
+  const el = document.getElementById('bars');
+  el.innerHTML = '';
+  const ranges = { fftPeakiness:[1.5,4.5], axisConc:[0,1], blueRed:[-0.1,0.1], lapSharp:[0,3], edgeDensity:[0,0.3], blockUniform:[0,0.3], highlight:[0,0.2] };
+  for (const s of SIGNALS) {
+    const [lo,hi] = ranges[s.key];
+    const pct = Math.max(0, Math.min(1, (f[s.key]-lo)/(hi-lo))) * 100;
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    
+    let barBg = 'linear-gradient(90deg, rgba(0,240,255,0.4), var(--accent))';
+    if (pct > 60) {
+      barBg = 'linear-gradient(90deg, var(--accent), var(--screen))';
+    }
+    
+    row.innerHTML = `
+      <div class="bar-label">${s.label}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%; background:${barBg}; box-shadow:${pct>60?'0 0 8px var(--screen)':'none'};"></div>
+      </div>
+      <div class="bar-val">${s.fmt(f[s.key])}</div>
+    `;
+    el.appendChild(row);
+  }
+}
+
+function analyzeFrame(source) {
+  ctx.drawImage(source, 0, 0, W, H);
+  const { data } = ctx.getImageData(0, 0, W, H);
+  const g = toGray(data);
+  const mag = fft2d(g);
+  const fft = fftFeatures(mag);
+  const lap = laplacianVar(g);
+  const sob = sobelFeatures(g);
+  const col = colorFeatures(data);
+  const blk = blockUniformity(g);
+  const lbp = lbpFeatures(g);
+  
+  console.log("JS LBP Bin 2:", lbp[2]);
+  console.log("JS LBP Bin 3:", lbp[3]);
+  console.log("JS LBP Bin 4:", lbp[4]);
+  console.log("JS LBP Bin 11:", lbp[11]);
+  console.log("JS LBP Bin 12:", lbp[12]);
+  console.log("JS LBP Bin 13:", lbp[13]);
+  console.log("JS LBP Bin 14:", lbp[14]);
+  console.log("JS LBP Bin 15:", lbp[15]);
+  
+  const f = { 
+    fftHighRatio: fft.highRatio,
+    fftPeakiness: fft.peakiness,
+    axisConc: sob.axisConc, 
+    edgeDensity: sob.density, 
+    lapSharp: Math.min(lap, 5),
+    satMean: col.satMean,
+    satStd: col.satStd,
+    blueRed: col.blueRed, 
+    blockUniform: blk, 
+    highlight: col.highlight,
+    lbpHist: lbp
+  };
+  
+  const s = scoreOf(f);
+  window.lastFeatures = f;
+  window.lastScore = s;
+
+  hist.push(s);
+  if (hist.length > HIST_N) hist.shift();
+  const smoothed = hist.reduce((a,b)=>a+b,0) / hist.length;
+
+  const threshold = (MODEL_JSON && typeof MODEL_JSON.optimal_threshold === 'number') ? MODEL_JSON.optimal_threshold : 0.5;
+
+  document.getElementById('score').textContent = smoothed.toFixed(3);
+  const lbl = document.getElementById('label');
+  lbl.textContent = smoothed > threshold ? 'PHOTO OF A SCREEN' : 'REAL PHOTO';
+  lbl.className = smoothed > threshold ? 'screen' : 'real';
+  
+  const max_dist = smoothed > threshold ? (1.0 - threshold) : threshold;
+  const dist = max_dist > 0 ? Math.abs(smoothed - threshold) / max_dist : 0;
+  const conf = dist > 0.6 ? 'High confidence' : dist > 0.25 ? 'Medium confidence' : 'Low confidence - ambiguous';
+  document.getElementById('confidence').textContent = conf;
+  
+  // Update badge UI safely
+  const badgeTextEl = document.getElementById('status-text');
+  const statusDotEl = document.getElementById('status-dot');
+  if (badgeTextEl && statusDotEl) {
+    if (holding) {
+      badgeTextEl.textContent = 'HELD';
+      statusDotEl.style.background = 'var(--ink-dim)';
+      statusDotEl.style.boxShadow = 'none';
+    } else if (smoothed > threshold) {
+      badgeTextEl.textContent = 'FLAGGED';
+      statusDotEl.style.background = 'var(--screen)';
+      statusDotEl.style.boxShadow = '0 0 10px var(--screen)';
+    } else {
+      badgeTextEl.textContent = 'CLEAR';
+      statusDotEl.style.background = 'var(--real)';
+      statusDotEl.style.boxShadow = '0 0 10px var(--real)';
+    }
+  } else {
+    badge.textContent = holding ? 'HELD' : (smoothed > threshold ? 'FLAGGED' : 'CLEAR');
+  }
+
+  // Update Score Pointer Position
+  const pointerEl = document.getElementById('score-pointer');
+  if (pointerEl) {
+    pointerEl.style.left = `${smoothed * 100}%`;
+    if (smoothed > threshold) {
+      pointerEl.style.backgroundColor = 'var(--screen)';
+      pointerEl.style.boxShadow = '0 0 12px var(--screen)';
+    } else {
+      pointerEl.style.backgroundColor = 'var(--real)';
+      pointerEl.style.boxShadow = '0 0 12px var(--real)';
+    }
+  }
+
+  // Update Threshold Marker Position
+  const thresholdMarkerEl = document.getElementById('threshold-marker');
+  if (thresholdMarkerEl) {
+    thresholdMarkerEl.style.left = `${threshold * 100}%`;
+  }
+  
+  renderBars(f);
+  
+  const dbg = document.getElementById('debug-features');
+  if (dbg) {
+    dbg.textContent = JSON.stringify({ score: s, smoothed: smoothed, threshold: threshold, features: f }, null, 2);
+  }
+}
+
+function toggleDebug() {
+  const panel = document.getElementById('debug-panel');
+  if (panel) {
+    panel.classList.toggle('collapsed');
+  }
+}
+
+function loop() {
+  const now = performance.now();
+  if (now - lastAnalysis > ANALYSIS_INTERVAL) {
+    if (!holding && video.readyState >= 2) {
+      analyzeFrame(video);
+      lastAnalysis = now;
+    } else if (holding && frozen.complete && frozen.naturalWidth) {
+      analyzeFrame(frozen);
+      lastAnalysis = now;
+    }
+  }
+  raf = requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
