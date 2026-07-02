@@ -1,18 +1,3 @@
-"""
-Picks an operating threshold the way you'd actually do it for a fraud
-product, instead of eyeballing 0.5.
-
-Uses 5-fold out-of-fold predictions (so every score is on data the
-model never trained on) and reports:
-  - ROC AUC
-  - accuracy at 0.5
-  - the threshold that maximizes accuracy
-  - the threshold that keeps false-positive rate (real users wrongly
-    flagged) at or below a target, since blocking a legit user is
-    usually costlier than missing a cheat early on
-
-Usage: python3 eval.py --data dataset --max-fpr 0.02
-"""
 import argparse
 import numpy as np
 from sklearn.linear_model import LogisticRegression

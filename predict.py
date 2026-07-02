@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""
-python3 predict.py some_image.jpg -> prints a single float in [0, 1]
-0 = real photo, 1 = photo of a screen (recapture).
-
-python3 predict.py some_image.jpg --explain -> also prints which
-signals drove the score, in order of contribution. Useful for a fraud
-product: when you flag someone, you want to be able to say why.
-
-Needs: model.json (trained by train.py) sitting next to this file.
-"""
 import argparse
 import json
 import os

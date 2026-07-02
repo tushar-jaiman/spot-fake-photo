@@ -1,12 +1,3 @@
-"""
-Sanity check that the score for one image doesn't swing wildly under
-ordinary variation it will see in production: JPEG recompression at
-different qualities, small rotations, and brightness changes. A model
-that flips its verdict because the app re-encoded the JPEG at quality
-80 instead of 95 isn't ready to flag real users.
-
-Usage: python3 robustness_check.py dataset/real/r000.jpg
-"""
 import io
 import sys
 import numpy as np

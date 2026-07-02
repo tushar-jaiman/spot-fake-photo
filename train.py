@@ -1,19 +1,3 @@
-"""
-Train the real-vs-screen classifier.
-
-Usage:
-    python3 train.py --data dataset      # expects dataset/real/*, dataset/screen/*
-
-Fits a logistic regression on the 10 hand-built features in features.py.
-Logistic regression on top of cheap features was picked on purpose:
-  - the whole model is 10 floats (weights) + 10 means + 10 stds -> a ~200
-    byte JSON file, trivial to ship or re-implement in Swift/Kotlin/JS.
-  - no GPU, no framework needed at inference time.
-  - it's easy to sanity-check *why* it fired (see feature importances
-    printed at the end), which matters for a fraud-flagging product.
-
-Saves model.json next to this script.
-"""
 import argparse
 import glob
 import json

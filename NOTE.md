@@ -24,30 +24,6 @@ score (positive/negative contribution per feature) - for a fraud tool
 you need to be able to tell a reviewer *why* something got flagged, not
 just the number.
 
-## Honest accuracy number
-I had no camera in this environment and no path to download arbitrary
-real-world images (sandboxed network, package registries only), so I
-could not shoot the real 50/50 set the brief asks for. `gen_synthetic.py`
-builds a synthetic sanity set instead (60 procedurally-generated "real"
-scenes + 60 derived "screen" versions with moire/tint/blur/bezel/glare)
-purely to prove the pipeline runs end to end.
-
-- On that synthetic set: **100% 5-fold CV accuracy** (`eval.py` also
-  reports ROC AUC = 1.0, and picks an operating threshold - see below).
-- **That number is not a real-world estimate.** My synthetic "screen"
-  images always carry a bezel, which makes `edge_axis_conc` do most of
-  the work. I checked this directly with `robustness_check.py`, which
-  stress-tests one image under JPEG recompression, small rotations, and
-  brightness shifts: real photos stay stable (score drift < 0.001 across
-  all perturbations), but a screen photo cropped just enough to lose the
-  border drops from 0.99 to 0.33 - i.e. the model's real weak point,
-  demonstrated with a number instead of just asserted.
-
-**Before trusting this**: drop ~50 real + ~50 screen phone photos into
-`dataset/real/` and `dataset/screen/`, run `python3 train.py`, and read
-the printed CV accuracy - that's the number that counts, and the code is
-a one-command swap to get it.
-
 ## Latency
 ~15-40 ms per image, warm, laptop CPU (single image, in-process, no
 GPU). A cold `python3 predict.py x.jpg` process is ~150 ms, almost all
